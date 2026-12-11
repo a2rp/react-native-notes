@@ -4,10 +4,10 @@
 
 By the end of this chapter, you will be able to:
 
-- Explain the difference between a crash report, an application error, an analytics event, and a performance metric.
-- Choose a small set of useful events and metrics for a mobile app.
+- Tell a crash report, an application error, an analytics event, and a performance metric apart.
+- Choose a small set of useful events for a mobile app.
 - Add crash-reporting instrumentation without exposing private data.
-- Read a production issue and turn it into a reproducible fix.
+- Investigate a production issue and turn it into a reproducible fix.
 - Plan consent, retention, sampling, and alerting before collecting telemetry.
 
 > SDK APIs, plan limits, and platform rules change. Follow the documentation for the exact versions in your app. This chapter uses Expo and Sentry as concrete examples; the concepts also apply to other monitoring services.
@@ -19,7 +19,7 @@ Testing catches many problems, but it cannot cover every phone, operating-system
 - Does the app close unexpectedly on a particular Android version?
 - Which screen was open immediately before an error?
 - Did a release make startup slower?
-- Can users finish checkout, saving, or sign-in?
+- Can users finish sign-in, saving, or checkout?
 - Is a problem affecting one device or a large part of the user base?
 
 Telemetry is information an app sends about its operation. It should help you improve reliability and the user experience. Collect the minimum useful information, explain relevant collection in your privacy disclosures, and never treat telemetry as permission to collect secrets.
@@ -30,16 +30,16 @@ Telemetry is information an app sends about its operation. It should help you im
 | --- | --- | --- |
 | Crash | The native process terminates unexpectedly | The app or a native dependency stopped running |
 | Unhandled error | A rejected promise escapes an error handler | A failure was not handled at the point it occurred |
-| Handled error | A request fails and the screen shows a retry message | The app detected and handled a failure; reporting may still help find patterns |
-| Analytics event | `expense_saved` | A user-visible action occurred |
+| Handled error | A request fails and the screen shows a retry message | The app detected and handled a failure; reporting may reveal patterns |
+| Analytics event | `expense_created` | A user-visible action occurred |
 | Performance metric | Screen became interactive in 1.8 seconds | How quickly or smoothly the app behaved |
-| Log/breadcrumb | “Opened expense form” before a failure | A short sequence of diagnostic context |
+| Breadcrumb | “Opened expense form” before a failure | A short sequence of diagnostic context |
 
-A crash-free-session percentage is a useful health signal, but it does not mean every task succeeded. Pair reliability measurements with a few product events that represent important user journeys.
+A crash-free-session percentage is useful, but it does not mean every task succeeded. Pair reliability measurements with a few product events that represent important user journeys.
 
 ## 3. Choose useful events before writing code
 
-Start with questions, then define event names. Prefer stable, action-oriented names in `snake_case`:
+Start with questions, then define stable, action-oriented event names in `snake_case`:
 
 ```text
 app_started
@@ -65,8 +65,6 @@ An event can include a small set of non-sensitive properties:
 
 Do not include the expense description, receipt image, email address, access token, password, full URL query string, or raw server response. If you need a user identifier to diagnose account-specific issues, use a deliberate pseudonymous identifier, document the purpose, and follow the product's consent and privacy rules.
 
-### Keep the event vocabulary small
-
 Before adding an event, write down:
 
 1. What question will this event answer?
@@ -80,7 +78,7 @@ If the team cannot name a useful question, do not collect the event yet.
 
 Sentry can collect unhandled JavaScript errors, native crash information where supported, release context, and stack traces. For an Expo project, use the current Expo guide and the setup instructions matching your Expo SDK. The following is a conceptual example; the initializer and configuration options can vary by SDK version.
 
-Install the package using Expo's version-aware installer when the current Sentry guide recommends it:
+Install the package using Expo's version-aware installer when recommended by the current guide:
 
 ```bash
 npx expo install @sentry/react-native
@@ -90,7 +88,7 @@ Initialize the SDK as early as the framework's guide requires, and wrap the app 
 
 ```tsx
 // Example shape only. Use the current Sentry + Expo setup guide
-// for the initializer and app entry point used by your SDK.
+// for the initializer and entry point used by your SDK.
 import * as Sentry from '@sentry/react-native';
 
 Sentry.init({
@@ -103,7 +101,7 @@ Sentry.init({
 export default Sentry.wrap(App);
 ```
 
-Treat the DSN as a public project identifier, not as a secret that grants administrative access. Keep upload/authentication tokens such as `SENTRY_AUTH_TOKEN` in the build service's secret environment, never in source control or an `EXPO_PUBLIC_` variable. Review what the current SDK sends by default and configure filtering deliberately.
+Treat the DSN as a public project identifier, not as an administrative secret. Keep upload/authentication tokens such as `SENTRY_AUTH_TOKEN` in the build service's secret environment, never in source control or an `EXPO_PUBLIC_` variable. Review what the current SDK sends by default and configure filtering deliberately.
 
 ### Source maps make stack traces useful
 
@@ -144,7 +142,7 @@ Useful mobile performance signals include:
 - Time until the first screen is interactive.
 - Route or screen transition duration.
 - Slow or failed network requests, measured without recording private payloads.
-- Memory growth, frozen frames, and battery-heavy work where the platform tooling exposes them.
+- Memory growth, frozen frames, and battery-heavy work where platform tooling exposes them.
 
 Look at distributions rather than only averages. If most launches take one second but a meaningful group takes six seconds, the average can hide the user impact. Percentiles such as p50 and p95 help describe typical and slower experiences. Compare the same metric across app versions and devices before concluding a release caused a regression.
 
@@ -159,11 +157,11 @@ Monitoring systems may receive stack traces, device details, app versions, route
 - Redact query parameters and request/response bodies before recording network traces.
 - Keep production credentials and source-map upload tokens in a secret manager or CI secret store.
 - Set access controls and retention that match the purpose and the organization's policy.
-- Explain analytics and diagnostics in the applicable privacy notices and request consent where required.
+- Explain analytics and diagnostics in applicable privacy notices and request consent where required.
 - Provide a way to disable optional analytics if the product or applicable rules require it.
 - Test redaction with fake sensitive values before shipping.
 
-An example of unsafe context is `extra: { email, token, expenseDescription }`. Safer context could be `extra: { entryMethod: 'manual', hasReceipt: true }`, if those properties are genuinely needed.
+An unsafe context would be `extra: { email, token, expenseDescription }`. Safer context could be `extra: { entryMethod: 'manual', hasReceipt: true }`, if those properties are genuinely needed.
 
 ### Consent is not the same as crash safety
 
